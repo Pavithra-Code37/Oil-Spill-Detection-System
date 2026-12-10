@@ -1,12 +1,10 @@
 
 def review_candidates(candidates, image_shape):
-    """
-    Screen detected dark regions and flag suspicious candidates
-    for manual review. This does not confirm an oil spill.
-    """
-
     image_height, image_width = image_shape[:2]
     image_area = image_height * image_width
+
+    if image_area <= 0:
+        raise ValueError("Invalid image dimensions.")
 
     reviewed = []
 
@@ -19,7 +17,7 @@ def review_candidates(candidates, image_shape):
 
         reasons = []
 
-        # Check whether the region touches the image boundary
+        # Check image boundary
         if (
             x <= 0 or y <= 0
             or x + width >= image_width
@@ -27,9 +25,16 @@ def review_candidates(candidates, image_shape):
         ):
             reasons.append("Region touches image boundary")
 
-        # Flag unusually large regions
+        # Check unusually large regions
         if pixel_area > image_area * 0.25:
             reasons.append("Region is unusually large")
+
+        # Check extremely narrow regions
+        if min(width, height) > 0:
+            aspect_ratio = max(width, height) / min(width, height)
+
+            if aspect_ratio > 10:
+                reasons.append("Region has an unusual elongated shape")
 
         reviewed.append({
             **candidate,

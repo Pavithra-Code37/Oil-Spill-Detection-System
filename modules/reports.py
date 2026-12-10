@@ -2,11 +2,15 @@
 import os
 from datetime import datetime
 from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+)
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import mm
 
 
 def generate_report(report_data, output_dir="reports"):
-
     os.makedirs(output_dir, exist_ok=True)
 
     filename = (
@@ -17,41 +21,55 @@ def generate_report(report_data, output_dir="reports"):
 
     file_path = os.path.join(output_dir, filename)
 
-    pdf = canvas.Canvas(file_path, pagesize=A4)
-
-    width, height = A4
-    y = height - 60
-
-    pdf.setFont("Helvetica-Bold", 18)
-    pdf.drawString(50, y, "Oil Spill Detection System")
-
-    y -= 40
-    pdf.setFont("Helvetica", 11)
-
-    pdf.drawString(
-        50, y,
-        "Report Date: " + datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    document = SimpleDocTemplate(
+        file_path,
+        pagesize=A4,
+        rightMargin=20 * mm,
+        leftMargin=20 * mm,
+        topMargin=20 * mm,
+        bottomMargin=20 * mm
     )
 
-    y -= 35
+    styles = getSampleStyleSheet()
+    content = []
+
+    content.append(
+        Paragraph("Oil Spill Detection & Monitoring System",
+                  styles["Title"])
+    )
+    content.append(Spacer(1, 12))
+
+    content.append(
+        Paragraph("Analysis Report", styles["Heading2"])
+    )
+    content.append(Spacer(1, 10))
+
+    rows = [["Parameter", "Analysis Result"]]
 
     for key, value in report_data.items():
+        rows.append([str(key), str(value)])
 
-        if y < 60:
-            pdf.showPage()
-            y = height - 60
-            pdf.setFont("Helvetica", 11)
+    table = Table(rows, colWidths=[65 * mm, 95 * mm])
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.darkblue),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("PADDING", (0, 0), (-1, -1), 8),
+    ]))
 
-        pdf.drawString(50, y, f"{key}: {str(value)[:100]}")
-        y -= 25
+    content.append(table)
+    content.append(Spacer(1, 20))
 
-    y -= 15
-
-    pdf.drawString(
-        50, y,
-        "Note: These are potential candidates, not confirmed oil spills."
+    content.append(
+        Paragraph(
+            "<b>Important Note:</b> This system identifies potential "
+            "oil spill candidates only. Results require further "
+            "verification and do not confirm an actual oil spill.",
+            styles["BodyText"]
+        )
     )
 
-    pdf.save()
+    document.build(content)
 
     return file_path

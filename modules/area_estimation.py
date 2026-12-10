@@ -1,65 +1,33 @@
 
 import numpy as np
-import rasterio
 
 
-def estimate_spill_area(file_path, candidates):
-    """
-    Estimate candidate-region area from a georeferenced
-    Sentinel-1 GeoTIFF image.
+def estimate_area(mask):
+    if mask is None:
+        raise ValueError("No detection mask received.")
 
-    Returns area in square metres and hectares.
-    """
+    if len(mask.shape) == 3:
+        raise ValueError("Expected a single-channel detection mask.")
 
-    if not file_path.lower().endswith((".tif", ".tiff")):
-        raise ValueError(
-            "Area estimation requires a georeferenced GeoTIFF image."
-        )
+    total_pixels = mask.shape[0] * mask.shape[1]
 
-    with rasterio.open(file_path) as dataset:
-        if dataset.crs is None:
-            raise ValueError(
-                "Image has no coordinate reference system (CRS)."
-            )
+    if total_pixels == 0:
+        raise ValueError("Invalid image dimensions.")
 
-        transform = dataset.transform
+    candidate_pixels = int(np.count_nonzero(mask))
 
-        # Pixel area based on geospatial transformation
-        pixel_area = abs(
-            transform.a * transform.e
-            - transform.b * transform.d
-        )
-
-        if pixel_area <= 0:
-            raise ValueError("Invalid pixel dimensions.")
-
-        results = []
-        total_pixels = 0
-
-        for candidate in candidates:
-            pixels = float(candidate["pixel_area"])
-
-            if pixels < 0:
-                continue
-
-            area_sqm = pixels * pixel_area
-            area_hectares = area_sqm / 10000
-
-            results.append({
-                "candidate": candidate,
-                "area_sqm": round(area_sqm, 2),
-                "area_hectares": round(area_hectares, 4)
-            })
-
-            total_pixels += pixels
-
-        total_area_sqm = total_pixels * pixel_area
+    coverage_percentage = (
+        candidate_pixels / total_pixels
+    ) * 100
 
     return {
-        "regions": results,
-        "total_area_sqm": round(total_area_sqm, 2),
-        "total_area_hectares": round(
-            total_area_sqm / 10000, 4
-        ),
-        "crs": str(dataset.crs)
+        "candidate_pixel_area": candidate_pixels,
+        "total_image_pixels": total_pixels,
+        "coverage_percentage": round(coverage_percentage, 2),
+        "area_unit": "pixels",
+        "note": (
+            "Pixel-based estimate only. "
+            "Geographic area in square metres or hectares "
+            "cannot be determined from an ordinary PNG/JPG image."
+        )
     }

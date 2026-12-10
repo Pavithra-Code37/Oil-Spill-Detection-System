@@ -1,9 +1,10 @@
+
 streamlit
-numpy
 opencv-python
-pillow
-rasterio
-matplotlib
+numpy
+pandas
+Pillow
 folium
 streamlit-folium
 reportlab
+pytest
