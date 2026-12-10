@@ -1,0 +1,9 @@
+streamlit
+numpy
+opencv-python
+pillow
+rasterio
+matplotlib
+folium
+streamlit-folium
+reportlab
