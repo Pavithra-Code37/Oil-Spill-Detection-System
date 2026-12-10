@@ -1,44 +1,30 @@
 
 import cv2
 import numpy as np
-import rasterio
-
 
 def preprocess_image(file_path):
 
-    if file_path.lower().endswith((".tif", ".tiff")):
+    image = cv2.imread(file_path, cv2.IMREAD_UNCHANGED)
 
-        with rasterio.open(file_path) as dataset:
-            image = dataset.read(1).astype(np.float32)
+    if image is None:
+        raise ValueError("Unable to read the image.")
 
-            nodata = dataset.nodata
-            transform = dataset.transform
-            crs = dataset.crs
+    if len(image.shape) == 3:
+        image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
-            if nodata is not None:
-                image[image == nodata] = np.nan
-
-    else:
-        image = cv2.imread(file_path, cv2.IMREAD_GRAYSCALE)
-
-        if image is None:
-            raise ValueError("Unable to read the image.")
-
-        image = image.astype(np.float32)
-        transform = None
-        crs = None
+    image = image.astype(np.float32)
 
     valid_pixels = np.isfinite(image)
 
     if not np.any(valid_pixels):
-        raise ValueError("Image contains no valid pixel values.")
+        raise ValueError("Image contains no valid pixels.")
 
     low, high = np.percentile(
         image[valid_pixels], [2, 98]
     )
 
     if high <= low:
-        raise ValueError("Image has insufficient intensity variation.")
+        raise ValueError("Insufficient image intensity variation.")
 
     processed = np.zeros(image.shape, dtype=np.uint8)
 
@@ -49,8 +35,8 @@ def preprocess_image(file_path):
 
     return {
         "image": processed,
-        "transform": transform,
-        "crs": crs,
+        "transform": None,
+        "crs": None,
         "width": processed.shape[1],
         "height": processed.shape[0]
     }
