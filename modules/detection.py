@@ -1,4 +1,3 @@
-
 import cv2
 import numpy as np
 
@@ -18,20 +17,30 @@ def detect_oil_spill(image):
         ).astype(np.uint8)
 
     # Reduce image noise
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    blurred = cv2.GaussianBlur(gray, (7, 7), 0)
 
-    # Identify unusually dark regions for preliminary screening
-    threshold_value = np.percentile(blurred, 15)
+    # Detect dark regions using a more selective threshold
+    threshold_value = np.percentile(blurred, 10)
+
     mask = np.zeros_like(blurred, dtype=np.uint8)
     mask[blurred < threshold_value] = 255
 
-    # Remove small isolated noise
-    kernel = np.ones((3, 3), np.uint8)
+    # Remove small isolated regions
+    kernel = np.ones((5, 5), np.uint8)
+
     mask = cv2.morphologyEx(
-        mask, cv2.MORPH_OPEN, kernel
+        mask,
+        cv2.MORPH_OPEN,
+        kernel
     )
 
-    # Find candidate regions
+    # Join nearby dark pixels
+    mask = cv2.morphologyEx(
+        mask,
+        cv2.MORPH_CLOSE,
+        kernel
+    )
+
     contours, _ = cv2.findContours(
         mask,
         cv2.RETR_EXTERNAL,
@@ -40,25 +49,48 @@ def detect_oil_spill(image):
 
     candidates = []
 
+    image_area = gray.shape[0] * gray.shape[1]
+    minimum_area = max(150, image_area * 0.0001)
+    maximum_area = image_area * 0.20
+
     for contour in contours:
+
         pixel_area = cv2.contourArea(contour)
 
-        if pixel_area >= 20:
-            x, y, width, height = cv2.boundingRect(contour)
+        if pixel_area < minimum_area:
+            continue
 
-            candidates.append({
-                "x": int(x),
-                "y": int(y),
-                "width": int(width),
-                "height": int(height),
-                "pixel_area": float(pixel_area)
-            })
+        if pixel_area > maximum_area:
+            continue
+
+        x, y, width, height = cv2.boundingRect(contour)
+
+        # Ignore extremely thin regions
+        if width < 8 or height < 8:
+            continue
+
+        aspect_ratio = width / float(height)
+
+        if aspect_ratio > 12 or aspect_ratio < 0.08:
+            continue
+
+        candidates.append({
+            "x": int(x),
+            "y": int(y),
+            "width": int(width),
+            "height": int(height),
+            "pixel_area": float(pixel_area),
+            "aspect_ratio": float(aspect_ratio)
+        })
 
     return {
         "mask": mask,
         "candidates": candidates,
         "candidate_count": len(candidates),
         "threshold_value": float(threshold_value),
-        "method": "Dark-region threshold screening",
-        "note": "Potential candidates only; not confirmed oil spills."
+        "method": "Selective dark-region candidate screening",
+        "note": (
+            "Potential dark regions only. "
+            "This method does not confirm oil spills."
+        )
     }

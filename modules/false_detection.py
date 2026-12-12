@@ -1,4 +1,3 @@
-
 def review_candidates(candidates, image_shape):
     image_height, image_width = image_shape[:2]
     image_area = image_height * image_width
@@ -26,15 +25,23 @@ def review_candidates(candidates, image_shape):
             reasons.append("Region touches image boundary")
 
         # Check unusually large regions
-        if pixel_area > image_area * 0.25:
+        if pixel_area > image_area * 0.20:
             reasons.append("Region is unusually large")
 
-        # Check extremely narrow regions
-        if min(width, height) > 0:
+        # Check unusually small regions
+        if pixel_area < 150:
+            reasons.append("Region is too small")
+
+        # Check elongated shape
+        if width > 0 and height > 0:
             aspect_ratio = max(width, height) / min(width, height)
 
-            if aspect_ratio > 10:
-                reasons.append("Region has an unusual elongated shape")
+            if aspect_ratio > 8:
+                reasons.append("Region has an elongated shape")
+
+        # Check image dimensions
+        if width < 8 or height < 8:
+            reasons.append("Region dimensions are too small")
 
         reviewed.append({
             **candidate,
