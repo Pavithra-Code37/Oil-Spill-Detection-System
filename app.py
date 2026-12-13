@@ -1,8 +1,10 @@
 
 import os
 import html
+import io
 import pandas as pd
 import streamlit as st
+from PIL import Image
 from streamlit_folium import st_folium
 
 from modules.image_upload import save_uploaded_image
@@ -19,9 +21,9 @@ from modules.history import create_database, save_analysis, get_history
 from modules.classification import classify_image
 
 
-# =====================================================
-# PAGE CONFIG
-# =====================================================
+# =========================================================
+# PAGE CONFIGURATION
+# =========================================================
 
 st.set_page_config(
     page_title="OceanGuard | Marine Intelligence",
@@ -31,240 +33,379 @@ st.set_page_config(
 )
 
 
-# =====================================================
-# DESIGN CSS
-# =====================================================
+# =========================================================
+# PREMIUM MARINE UI THEME
+# =========================================================
 
 st.markdown("""
 <style>
 
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
 :root {
     --bg: #061522;
-    --panel: #102b40;
-    --panel2: #153c50;
-    --teal: #36d6d0;
-    --cyan: #54dff0;
-    --text: #f2fbff;
-    --muted: #a7c5d5;
+    --panel: #0d2639;
+    --panel2: #12364b;
+    --border: #24536b;
+    --cyan: #48d9e5;
+    --teal: #32c9bd;
+    --white: #f4fbff;
+    --muted: #91adbd;
+}
+
+html, body, [class*="css"] {
+    font-family: 'DM Sans', sans-serif;
 }
 
 .stApp {
     background:
-        radial-gradient(circle at 70% 0%, #10445a 0%, transparent 35%),
-        linear-gradient(135deg, #061522, #09283d, #061522);
-    color: var(--text);
+        radial-gradient(ellipse at 75% 0%, rgba(13,105,130,.30), transparent 38%),
+        radial-gradient(ellipse at 0% 45%, rgba(10,67,91,.20), transparent 35%),
+        linear-gradient(135deg, #04121e, #092338 55%, #061522);
+    color: var(--white);
 }
 
 [data-testid="stHeader"] {
-    background: transparent;
+    background: rgba(4,18,30,.2);
+}
+
+[data-testid="stToolbar"] {
+    right: 1rem;
 }
 
 .block-container {
     max-width: 1600px;
-    padding-top: .8rem !important;
-    padding-bottom: 1rem !important;
-    padding-left: 1.4rem !important;
-    padding-right: 1.4rem !important;
+    padding-top: 1.3rem !important;
+    padding-bottom: 2rem !important;
+    padding-left: 2rem !important;
+    padding-right: 2rem !important;
 }
 
+/* SIDEBAR */
+
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #071827, #0b2e43, #073849);
-    border-right: 1px solid #23647b;
+    background: linear-gradient(180deg, #061522, #0a2b40 65%, #07394b);
+    border-right: 1px solid #1c5269;
 }
 
 [data-testid="stSidebar"] * {
-    color: #edfaff;
+    color: #eaf8ff;
 }
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    background: rgba(30,75,97,.30);
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 9px 11px;
+    margin-bottom: 5px;
+    transition: .2s;
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+    background: rgba(44,151,173,.20);
+    border-color: #28758b;
+}
+
+/* HEADINGS */
 
 h1, h2, h3, h4 {
-    color: #f4fbff !important;
+    color: #f3fbff !important;
+    font-family: 'Space Grotesk', sans-serif !important;
 }
 
-p, label {
-    color: #d5e8f1;
+p, label, span {
+    color: inherit;
 }
+
+/* BRAND */
 
 .brand {
-    background: linear-gradient(145deg, #10506a, #0a263d);
-    border: 1px solid #35a6b8;
-    border-radius: 17px;
     text-align: center;
-    padding: 17px 8px;
-    margin-bottom: 20px;
-    box-shadow: 0 0 22px rgba(54,214,208,.13);
+    padding: 22px 12px;
+    margin-bottom: 22px;
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 50% 0%, rgba(66,221,225,.23), transparent 65%),
+        linear-gradient(145deg, #123e55, #071c2d);
+    border: 1px solid #2b7187;
+    box-shadow: 0 12px 35px rgba(0,0,0,.20);
 }
 
-.brand-logo {
-    font-size: 38px;
+.brand-icon {
+    font-size: 43px;
+    margin-bottom: 5px;
 }
 
-.brand-name {
-    font-size: 22px;
-    font-weight: 900;
-    letter-spacing: 2px;
+.brand-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 3px;
     color: white;
 }
 
-.brand-sub {
-    color: #7de3e5;
+.brand-subtitle {
+    color: #75dfe2;
     font-size: 9px;
-    letter-spacing: 1.5px;
+    font-weight: 700;
+    letter-spacing: 2px;
     margin-top: 5px;
 }
+
+/* HERO */
 
 .hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 205px;
+    padding: 30px 34px;
+    margin-bottom: 20px;
+    border-radius: 22px;
+    border: 1px solid #28748c;
     background:
-        radial-gradient(circle at 85% 40%, rgba(54,214,208,.23), transparent 25%),
-        linear-gradient(110deg, #09243a, #10516a, #09263e);
-    border: 1px solid #2b8ba0;
-    border-radius: 19px;
-    padding: 22px 26px;
-    margin-bottom: 13px;
-    box-shadow: 0 8px 25px rgba(0,0,0,.22);
+        radial-gradient(circle at 83% 50%, rgba(57,221,225,.24), transparent 22%),
+        radial-gradient(circle at 90% 20%, rgba(30,145,176,.22), transparent 35%),
+        linear-gradient(110deg, #0a263c 0%, #10475d 55%, #0b2b42 100%);
+    box-shadow: 0 15px 45px rgba(0,0,0,.25);
 }
 
-.kicker {
-    color: #70e7e5;
+.hero:after {
+    content: "〰";
+    position: absolute;
+    right: 4%;
+    bottom: -55px;
+    font-size: 190px;
+    line-height: 1;
+    color: rgba(102,232,229,.10);
+    transform: rotate(-12deg);
+}
+
+.hero-kicker {
+    color: #69e4e2;
     font-size: 10px;
-    font-weight: 900;
+    font-weight: 800;
     letter-spacing: 3px;
-}
-
-.hero-title {
-    color: white;
-    font-size: 27px;
-    font-weight: 900;
-    margin-top: 7px;
-}
-
-.hero-sub {
-    color: #c3e5ee;
-    font-size: 12px;
-    margin-top: 5px;
-}
-
-.section-title {
-    color: #e9faff;
-    font-size: 16px;
-    font-weight: 850;
-    margin: 5px 0 9px;
-}
-
-.panel {
-    background: linear-gradient(145deg, #12384d, #0c263a);
-    border: 1px solid #2d7188;
-    border-radius: 14px;
-    padding: 13px;
     margin-bottom: 10px;
 }
 
-.metric {
-    background: linear-gradient(145deg, #17465c, #10283c);
-    border: 1px solid #347e96;
-    border-radius: 13px;
-    padding: 12px;
-    min-height: 88px;
+.hero-title {
+    font-family: 'Space Grotesk', sans-serif;
+    color: #ffffff;
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.2;
 }
 
-.metric-label {
-    color: #a9d6e2;
+.hero-description {
+    color: #c1e1ed;
+    font-size: 13px;
+    margin-top: 10px;
+}
+
+.hero-status {
+    display: inline-block;
+    margin-top: 17px;
+    padding: 7px 13px;
+    border-radius: 30px;
+    color: #a7f6e8;
+    background: rgba(25,160,140,.17);
+    border: 1px solid rgba(91,222,194,.40);
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 1px;
 }
 
+/* SECTION TITLES */
+
+.section-heading {
+    font-family: 'Space Grotesk', sans-serif;
+    color: #eafaff;
+    font-size: 17px;
+    font-weight: 800;
+    margin: 18px 0 12px;
+}
+
+.section-caption {
+    color: #8eafc1;
+    font-size: 11px;
+    margin-top: -8px;
+    margin-bottom: 12px;
+}
+
+/* METRIC CARDS */
+
+.metric-card {
+    position: relative;
+    overflow: hidden;
+    min-height: 118px;
+    padding: 17px;
+    border-radius: 16px;
+    border: 1px solid #28566e;
+    background:
+        linear-gradient(145deg, rgba(22,67,88,.95), rgba(10,34,52,.98));
+    box-shadow: 0 8px 24px rgba(0,0,0,.17);
+}
+
+.metric-card:after {
+    content: "";
+    position: absolute;
+    width: 90px;
+    height: 90px;
+    right: -35px;
+    top: -35px;
+    border-radius: 50%;
+    border: 1px solid rgba(79,220,225,.17);
+    box-shadow: 0 0 0 12px rgba(79,220,225,.035);
+}
+
+.metric-label {
+    color: #9bc7d5;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.1px;
+}
+
 .metric-value {
-    color: white;
-    font-size: 21px;
-    font-weight: 900;
-    margin-top: 6px;
+    color: #ffffff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 25px;
+    font-weight: 800;
+    margin-top: 9px;
     overflow-wrap: anywhere;
 }
 
 .metric-note {
-    color: #a9cbd8;
+    color: #83a9ba;
     font-size: 10px;
-    margin-top: 3px;
+    margin-top: 5px;
 }
 
-.notice {
-    background: #39321e;
-    border-left: 4px solid #edc35d;
-    border-radius: 8px;
-    padding: 9px 13px;
-    color: #fff0c7;
-    font-size: 11px;
-    margin-bottom: 13px;
+/* PANELS */
+
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background: rgba(13,38,57,.72);
+    border: 1px solid #28556b;
+    border-radius: 15px;
 }
+
+.panel-label {
+    color: #dff8ff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    margin-bottom: 10px;
+}
+
+/* NOTICE */
+
+.notice {
+    padding: 12px 16px;
+    margin: 12px 0 18px;
+    border-radius: 10px;
+    background: rgba(126,91,28,.18);
+    border: 1px solid rgba(230,184,82,.38);
+    border-left: 4px solid #e8bd60;
+    color: #f6e4b9;
+    font-size: 11px;
+}
+
+/* BUTTONS */
 
 .stButton > button,
 .stDownloadButton > button,
 .stFormSubmitButton > button {
-    background: linear-gradient(90deg, #087eaa, #087fc0) !important;
+    background: linear-gradient(100deg, #087ca6, #12a7b6) !important;
     color: white !important;
-    border: 1px solid #50c8d8 !important;
-    border-radius: 9px !important;
+    border: 1px solid #50d3df !important;
+    border-radius: 10px !important;
+    min-height: 42px;
     font-weight: 800 !important;
-    min-height: 38px;
+    letter-spacing: .3px;
+    transition: .2s;
 }
 
 .stButton > button:hover,
 .stDownloadButton > button:hover {
-    background: #079ab5 !important;
+    background: linear-gradient(100deg, #0a9ab9, #19c3bd) !important;
+    border-color: #8af2ed !important;
+    transform: translateY(-1px);
 }
 
-div[data-testid="stFileUploader"] {
-    background: #102e43;
-    border: 1px dashed #4caec1;
-    border-radius: 10px;
-    padding: 7px;
+/* UPLOADER */
+
+[data-testid="stFileUploader"] {
+    background: rgba(14,48,68,.8);
+    border: 1px dashed #3c9caf;
+    border-radius: 12px;
+    padding: 10px;
 }
 
-div[data-testid="stFileUploader"] * {
-    color: white !important;
+[data-testid="stFileUploader"] * {
+    color: #eafaff !important;
 }
 
-div[data-testid="stFileUploaderDropzone"] {
-    background: #153b50;
+[data-testid="stFileUploaderDropzone"] {
+    background: #12384d;
 }
+
+/* INPUTS */
 
 .stTextInput input,
-.stNumberInput input {
-    background: #edf7fb !important;
+.stNumberInput input,
+.stDateInput input {
+    background: #eaf5f8 !important;
     color: #102c40 !important;
+    border-radius: 8px !important;
 }
+
+[data-baseweb="select"] > div {
+    background: #12364b;
+    border-color: #2b7188;
+}
+
+/* DATA TABLE */
 
 [data-testid="stDataFrame"] {
-    border: 1px solid #315d75;
-    border-radius: 10px;
+    border: 1px solid #28566d;
+    border-radius: 12px;
+    overflow: hidden;
 }
+
+/* ALERTS */
 
 [data-testid="stAlert"] {
-    border-radius: 9px;
+    border-radius: 11px;
 }
 
-details {
-    background: #102b40;
-    border: 1px solid #2b6178;
-    border-radius: 10px;
+/* EXPANDER */
+
+[data-testid="stExpander"] {
+    background: rgba(13,43,61,.75);
+    border: 1px solid #28566d;
+    border-radius: 11px;
 }
+
+/* FOOTER */
 
 .footer {
     text-align: center;
-    color: #8db7c8;
+    color: #789eaf;
     font-size: 10px;
-    border-top: 1px solid #28516a;
-    padding-top: 12px;
-    margin-top: 15px;
+    letter-spacing: 1px;
+    padding: 22px 5px 8px;
+    margin-top: 25px;
+    border-top: 1px solid #214b61;
 }
 
-@media (max-width: 900px) {
+/* RESPONSIVE */
+
+@media(max-width: 900px) {
     .hero-title {
-        font-size: 21px;
+        font-size: 26px;
     }
     .block-container {
-        padding-left: .6rem !important;
-        padding-right: .6rem !important;
+        padding-left: .8rem !important;
+        padding-right: .8rem !important;
     }
 }
 
@@ -272,17 +413,27 @@ details {
 """, unsafe_allow_html=True)
 
 
-# =====================================================
-# HTML HELPERS
-# =====================================================
+# =========================================================
+# REUSABLE UI HELPERS
+# =========================================================
 
 def show_html(content):
     st.html(content)
 
 
+def section(title, caption=None):
+    show_html(
+        f'<div class="section-heading">{html.escape(str(title))}</div>'
+    )
+    if caption:
+        show_html(
+            f'<div class="section-caption">{html.escape(str(caption))}</div>'
+        )
+
+
 def metric_card(label, value, note=""):
     show_html(f"""
-    <div class="metric">
+    <div class="metric-card">
         <div class="metric-label">{html.escape(str(label))}</div>
         <div class="metric-value">{html.escape(str(value))}</div>
         <div class="metric-note">{html.escape(str(note))}</div>
@@ -290,15 +441,24 @@ def metric_card(label, value, note=""):
     """)
 
 
-def section(title):
-    show_html(
-        f'<div class="section-title">{html.escape(title)}</div>'
+def make_dataframe(records):
+    return pd.DataFrame(
+        records,
+        columns=[
+            "ID",
+            "Date",
+            "Image",
+            "Candidates",
+            "Width",
+            "Height",
+            "Status"
+        ]
     )
 
 
-# =====================================================
-# CLASSIFICATION
-# =====================================================
+# =========================================================
+# CLASSIFICATION AND PRIORITY
+# =========================================================
 
 def get_classification_and_priority(
     classification_result,
@@ -371,9 +531,95 @@ def get_classification_and_priority(
     return classification, severity, alert
 
 
-# =====================================================
-# DATABASE
-# =====================================================
+# =========================================================
+# ANALYTICS DASHBOARD
+# =========================================================
+
+def render_analytics():
+
+    section(
+        "📊 Analytics Overview",
+        "Visual summary of previously saved image analyses."
+    )
+
+    records = get_history()
+
+    if not records:
+        st.info("No analysis records available yet. Analyse images first.")
+        return
+
+    df = make_dataframe(records)
+
+    df["Candidates"] = pd.to_numeric(
+        df["Candidates"],
+        errors="coerce"
+    ).fillna(0)
+
+    total_images = len(df)
+    total_candidates = int(df["Candidates"].sum())
+    average_candidates = round(df["Candidates"].mean(), 2)
+
+    verification_count = int(
+        df["Status"].astype(str).str.contains(
+            "verification|pending|manual review",
+            case=False,
+            na=False
+        ).sum()
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    with c1:
+        metric_card("TOTAL IMAGES", total_images, "Saved analyses")
+
+    with c2:
+        metric_card("TOTAL CANDIDATES", total_candidates, "Potential dark regions")
+
+    with c3:
+        metric_card("AVERAGE CANDIDATES", average_candidates, "Per image")
+
+    with c4:
+        metric_card("NEEDS REVIEW", verification_count, "Based on saved status")
+
+    st.write("")
+
+    left, right = st.columns([1.4, 1])
+
+    with left:
+        with st.container(border=True):
+            section("Candidate Distribution")
+            chart_df = df[["Image", "Candidates"]].copy()
+            chart_df["Image"] = chart_df["Image"].astype(str).str.slice(0, 25)
+            chart_df = chart_df.set_index("Image")
+            st.bar_chart(chart_df)
+
+    with right:
+        with st.container(border=True):
+            section("Analysis Status")
+            status_counts = (
+                df["Status"]
+                .fillna("Unknown")
+                .astype(str)
+                .value_counts()
+            )
+            st.bar_chart(status_counts)
+
+    section("Recent Analysis Records")
+    st.dataframe(
+        df.head(20),
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.caption(
+        "Analytics reflects saved history fields only. "
+        "It does not represent verified oil-spill counts or accuracy."
+    )
+
+
+# =========================================================
+# DATABASE AND SESSION STATE
+# =========================================================
 
 create_database()
 
@@ -381,7 +627,9 @@ defaults = {
     "analysis_result": None,
     "report_data": None,
     "pdf_path": None,
-    "map_coordinates": None
+    "map_coordinates": None,
+    "original_image": None,
+    "comparison_image": None
 }
 
 for key, value in defaults.items():
@@ -389,26 +637,30 @@ for key, value in defaults.items():
         st.session_state[key] = value
 
 
-# =====================================================
-# SIDEBAR
-# =====================================================
+# =========================================================
+# SIDEBAR NAVIGATION
+# =========================================================
 
 with st.sidebar:
 
     show_html("""
     <div class="brand">
-        <div class="brand-logo">🌊</div>
-        <div class="brand-name">OCEANGUARD</div>
-        <div class="brand-sub">MARINE ENVIRONMENTAL MONITORING</div>
+        <div class="brand-icon">🌊</div>
+        <div class="brand-title">OCEANGUARD</div>
+        <div class="brand-subtitle">MARINE INTELLIGENCE SYSTEM</div>
     </div>
     """)
 
-    st.markdown("### Workspace")
+    st.markdown("### WORKSPACE")
 
     page = st.radio(
         "Navigation",
         [
             "🏠 Dashboard",
+            "📊 Analytics",
+            "🖼️ Image Comparison",
+            "🗺️ Map Monitoring",
+            "🌱 Environmental Summary",
             "📋 Analysis History",
             "ℹ️ Project Information"
         ],
@@ -416,67 +668,99 @@ with st.sidebar:
     )
 
     st.markdown("---")
-    st.markdown("### Analysis Workflow")
 
-    st.caption("01  Upload satellite image")
-    st.caption("02  Image quality check")
-    st.caption("03  Classification")
-    st.caption("04  Candidate detection")
-    st.caption("05  False detection review")
-    st.caption("06  Area and priority")
-    st.caption("07  Report generation")
+    st.markdown("### ANALYSIS WORKFLOW")
+
+    workflow = [
+        "01  Satellite image upload",
+        "02  Image quality check",
+        "03  Image classification",
+        "04  Candidate detection",
+        "05  False detection review",
+        "06  Area and priority",
+        "07  Report generation"
+    ]
+
+    for item in workflow:
+        st.caption(item)
+
+    st.markdown("---")
 
     show_html("""
-    <div class="panel" style="text-align:center;">
-        🌍<br><b>Cleaner Oceans</b><br>
-        <span style="color:#8ed9e0;">Greener Tomorrow</span>
+    <div style="
+        text-align:center;
+        padding:16px 8px;
+        background:rgba(28,104,119,.18);
+        border:1px solid #28677b;
+        border-radius:13px;">
+        <div style="font-size:27px;">🌍</div>
+        <b style="color:#e9fbff;">Cleaner Oceans</b>
+        <div style="color:#64dcd9;font-size:11px;">
+            Greener Tomorrow
+        </div>
     </div>
     """)
 
 
-# =====================================================
-# HEADER
-# =====================================================
+# =========================================================
+# MAIN HERO HEADER
+# =========================================================
 
 show_html("""
 <div class="hero">
-    <div class="kicker">MARINE ENVIRONMENTAL INTELLIGENCE</div>
-    <div class="hero-title">🌊 OceanGuard Dashboard</div>
-    <div class="hero-sub">
+    <div class="hero-kicker">
+        MARINE ENVIRONMENTAL INTELLIGENCE
+    </div>
+
+    <div class="hero-title">
+        🌊 OceanGuard
+    </div>
+
+    <div class="hero-description">
         Oil Spill Detection & Monitoring System
-        &nbsp; • &nbsp; Satellite Image Analysis
+        &nbsp; • &nbsp;
+        Satellite Image Analysis
+    </div>
+
+    <div class="hero-status">
+        ● IMAGE SCREENING WORKSPACE
     </div>
 </div>
+
 <div class="notice">
-    ⚠️ Preliminary image screening only.
+    ⚠ Preliminary screening prototype.
     Dark-region candidates are not independently confirmed oil spills.
 </div>
 """)
 
 
-# =====================================================
+# =========================================================
 # DASHBOARD PAGE
-# =====================================================
+# =========================================================
 
 if page == "🏠 Dashboard":
 
     result = st.session_state.analysis_result
 
-    # -------------------------------------------------
-    # TOP SUMMARY CARDS
-    # -------------------------------------------------
+    section(
+        "Operational Dashboard",
+        "Upload, analyse and review satellite images."
+    )
+
+    # TOP KPI CARDS
 
     if result:
 
         area = result["area_result"]
         classification = result["classification"]
         priority = result["severity_result"]["priority"]
+
         candidate_count = len(
             result["detection_result"].get("candidates", [])
         )
 
         summary = [
-            ("CLASSIFICATION", classification, "Image similarity"),
+            ("IMAGE CLASS", classification, "Reference similarity"),
             ("CANDIDATES", candidate_count, "Potential dark regions"),
             ("PRIORITY", priority, "Preliminary screening"),
             ("COVERAGE", f'{area["coverage_percentage"]}%', "Pixel estimate")
@@ -485,7 +769,7 @@ if page == "🏠 Dashboard":
     else:
 
         summary = [
-            ("CLASSIFICATION", "—", "Awaiting analysis"),
+            ("IMAGE CLASS", "—", "Awaiting analysis"),
             ("CANDIDATES", "—", "Awaiting analysis"),
             ("PRIORITY", "—", "Awaiting analysis"),
             ("COVERAGE", "—", "Awaiting analysis")
@@ -499,113 +783,101 @@ if page == "🏠 Dashboard":
 
     st.write("")
 
-    # -------------------------------------------------
-    # MAIN DASHBOARD GRID
-    # -------------------------------------------------
+    # UPLOAD AND RESULTS
 
-    left, right = st.columns([1.05, 1.35], gap="medium")
-
-    # IMAGE UPLOAD
+    left, right = st.columns([1, 1.25], gap="large")
 
     with left:
 
-        section("🛰️ Satellite Image Upload")
-
         with st.container(border=True):
 
+            section("🛰️ Satellite Image Upload")
+
             uploaded_file = st.file_uploader(
-                "Choose satellite image",
+                "Select satellite image",
                 type=["tif", "tiff", "png", "jpg", "jpeg"],
                 key="satellite_image_uploader"
             )
 
             if uploaded_file:
+
                 st.caption(
-                    f"{uploaded_file.name} | "
+                    f"{uploaded_file.name}  |  "
                     f"{uploaded_file.size / 1024:.1f} KB"
                 )
 
                 try:
-                    from PIL import Image
-                    import io
-
                     preview = Image.open(
                         io.BytesIO(uploaded_file.getvalue())
                     )
-
                     st.image(
                         preview,
                         use_container_width=True
                     )
+                    st.session_state.original_image = preview.copy()
 
                 except Exception:
-                    st.info("Preview unavailable for this image format.")
+                    st.warning("Image preview is unavailable.")
 
             analyze_clicked = st.button(
-                "🔎 ANALYZE IMAGE",
+                "🔎  ANALYZE IMAGE",
                 type="primary",
                 use_container_width=True
             )
 
-    # ANALYSIS RESULTS
-
     with right:
 
-        section("📊 Analysis Results")
+        with st.container(border=True):
 
-        if result:
+            section("📊 Latest Analysis Results")
 
-            cls = result["classification_result"]
-            sev = result["severity_result"]
-            alert = result["alert_result"]
-            area = result["area_result"]
+            if result:
 
-            r1, r2 = st.columns(2)
+                r1, r2 = st.columns(2)
 
-            with r1:
-                metric_card(
-                    "Image Class",
-                    result["classification"],
-                    f'{cls.get("confidence", 0)}% similarity'
+                with r1:
+                    metric_card(
+                        "CLASSIFICATION",
+                        result["classification"],
+                        "Image similarity result"
+                    )
+
+                with r2:
+                    metric_card(
+                        "PRIORITY",
+                        result["severity_result"]["priority"],
+                        "Preliminary screening"
+                    )
+
+                r3, r4 = st.columns(2)
+
+                with r3:
+                    metric_card(
+                        "COVERAGE",
+                        f'{result["area_result"]["coverage_percentage"]}%',
+                        "Pixel coverage estimate"
+                    )
+
+                with r4:
+                    metric_card(
+                        "ALERT STATUS",
+                        result["alert_result"].get(
+                            "verification_status", "Pending"
+                        ),
+                        "Verification status"
+                    )
+
+                st.info(
+                    result["alert_result"].get("message", "")
                 )
 
-            with r2:
-                metric_card(
-                    "Priority",
-                    sev["priority"],
-                    "Preliminary screening"
+            else:
+                st.info(
+                    "Upload an image and select Analyze Image "
+                    "to display the analysis results."
                 )
 
-            r3, r4 = st.columns(2)
-
-            with r3:
-                metric_card(
-                    "Area Coverage",
-                    f'{area["coverage_percentage"]}%',
-                    "Image pixel coverage"
-                )
-
-            with r4:
-                metric_card(
-                    "Alert Status",
-                    alert.get("verification_status", "Pending"),
-                    "Verification status"
-                )
-
-            st.caption(
-                alert.get("message", "")
-            )
-
-        else:
-
-            st.info(
-                "Upload a satellite image and click Analyze Image "
-                "to view the results here."
-            )
-
-    # -------------------------------------------------
     # RUN ANALYSIS
-    # -------------------------------------------------
 
     if analyze_clicked:
 
@@ -617,7 +889,7 @@ if page == "🏠 Dashboard":
 
             try:
 
-                with st.spinner("Analyzing satellite image..."):
+                with st.spinner("Processing satellite image..."):
 
                     image_path = save_uploaded_image(uploaded_file)
 
@@ -678,16 +950,28 @@ if page == "🏠 Dashboard":
                         "Image Height": processed_image.shape[0],
                         "Image Quality": quality_message,
                         "Image Classification": classification,
-                        "Classification Confidence": classification_result.get("confidence", 0),
-                        "Classification Method": classification_result.get("message", ""),
-                        "Matched Reference File": classification_result.get("reference_file", "None"),
+                        "Classification Confidence": classification_result.get(
+                            "confidence", 0
+                        ),
+                        "Classification Method": classification_result.get(
+                            "message", ""
+                        ),
+                        "Matched Reference File": classification_result.get(
+                            "reference_file", "None"
+                        ),
                         "Potential Candidate Count": len(candidates),
                         "Candidates Requiring Review": needs_review,
                         "Candidate Pixel Area": area_result["candidate_pixel_area"],
-                        "Candidate Coverage Percentage": area_result["coverage_percentage"],
-                        "Preliminary Screening Priority": severity_result["priority"],
+                        "Candidate Coverage Percentage": area_result[
+                            "coverage_percentage"
+                        ],
+                        "Preliminary Screening Priority": severity_result[
+                            "priority"
+                        ],
                         "Priority Message": severity_result.get("message", ""),
-                        "Alert Status": alert_result.get("verification_status", "Pending Verification"),
+                        "Alert Status": alert_result.get(
+                            "verification_status", "Pending Verification"
+                        ),
                         "Alert Message": alert_result.get("message", ""),
                         "Important Note": (
                             "Dataset similarity is preliminary. "
@@ -711,25 +995,26 @@ if page == "🏠 Dashboard":
                     st.session_state.report_data = report_data
                     st.session_state.pdf_path = None
 
-                st.success("Analysis completed successfully.")
+                st.success("Image analysis completed.")
                 st.rerun()
 
             except Exception as error:
                 st.error(f"Analysis failed: {error}")
 
-    # REFRESH RESULT AFTER ANALYSIS
+    # REFRESH RESULT
 
     result = st.session_state.analysis_result
 
-    # -------------------------------------------------
-    # IMAGE PROCESSING PANELS
-    # -------------------------------------------------
+    # IMAGE PROCESSING
 
     if result:
 
         st.markdown("---")
 
-        section("🖼️ Image Processing")
+        section(
+            "🖼️ Image Processing Workspace",
+            "View the processed image and detected candidate mask."
+        )
 
         img_col, mask_col = st.columns(2)
 
@@ -751,14 +1036,15 @@ if page == "🏠 Dashboard":
                     clamp=True
                 )
 
-        # SMALL RESULT PANELS
+        # DETAILS
 
         st.markdown("---")
 
-        bottom1, bottom2, bottom3 = st.columns([1, 1, 1.2])
+        section("Analysis Details")
 
-        with bottom1:
+        d1, d2, d3 = st.columns(3)
 
+        with d1:
             with st.container(border=True):
 
                 st.markdown("**🛡️ False Detection Review**")
@@ -771,26 +1057,26 @@ if page == "🏠 Dashboard":
                 )
 
                 metric_card(
-                    "Needs Review",
+                    "NEEDS REVIEW",
                     flagged,
                     "Shape-based flags"
                 )
 
-                with st.expander("Candidate details"):
+                with st.expander("View candidate details"):
 
                     if reviewed:
 
-                        df = pd.DataFrame(reviewed)
+                        candidate_df = pd.DataFrame(reviewed)
 
-                        if "review_reasons" in df.columns:
-                            df["review_reasons"] = (
-                                df["review_reasons"].apply(
+                        if "review_reasons" in candidate_df.columns:
+                            candidate_df["review_reasons"] = (
+                                candidate_df["review_reasons"].apply(
                                     lambda x: ", ".join(x) if x else "No flag"
                                 )
                             )
 
                         st.dataframe(
-                            df,
+                            candidate_df,
                             use_container_width=True,
                             hide_index=True
                         )
@@ -798,14 +1084,13 @@ if page == "🏠 Dashboard":
                     else:
                         st.info("No candidates found.")
 
-        with bottom2:
-
+        with d2:
             with st.container(border=True):
 
-                st.markdown("**📄 PDF Report**")
+                st.markdown("**📄 PDF Analysis Report**")
 
                 if st.button(
-                    "Generate PDF",
+                    "Generate PDF Report",
                     use_container_width=True
                 ):
 
@@ -813,7 +1098,7 @@ if page == "🏠 Dashboard":
                         st.session_state.pdf_path = generate_report(
                             st.session_state.report_data
                         )
-                        st.success("PDF created.")
+                        st.success("PDF report generated.")
 
                     except Exception as error:
                         st.error(f"PDF error: {error}")
@@ -822,29 +1107,28 @@ if page == "🏠 Dashboard":
 
                 if pdf_path and os.path.exists(pdf_path):
 
-                    with open(pdf_path, "rb") as f:
-
+                    with open(pdf_path, "rb") as file:
                         st.download_button(
                             "⬇ Download PDF",
-                            data=f.read(),
+                            data=file.read(),
                             file_name=os.path.basename(pdf_path),
                             mime="application/pdf",
                             use_container_width=True
                         )
 
-        with bottom3:
-
+        with d3:
             with st.container(border=True):
 
-                st.markdown("**🗺️ Ocean Location Map**")
+                st.markdown("**📍 Map Location**")
 
                 st.caption(
-                    "Manual coordinates. Not extracted automatically."
+                    "Enter coordinates manually. "
+                    "The system does not automatically locate the spill."
                 )
 
-                with st.form("map_form"):
+                with st.form("dashboard_map_form"):
 
-                    lat = st.number_input(
+                    latitude = st.number_input(
                         "Latitude",
                         min_value=-90.0,
                         max_value=90.0,
@@ -852,7 +1136,7 @@ if page == "🏠 Dashboard":
                         format="%.5f"
                     )
 
-                    lon = st.number_input(
+                    longitude = st.number_input(
                         "Longitude",
                         min_value=-180.0,
                         max_value=180.0,
@@ -861,12 +1145,15 @@ if page == "🏠 Dashboard":
                     )
 
                     map_submit = st.form_submit_button(
-                        "Display Map",
+                        "Display Location",
                         use_container_width=True
                     )
 
                 if map_submit:
-                    st.session_state.map_coordinates = (lat, lon)
+                    st.session_state.map_coordinates = (
+                        latitude,
+                        longitude
+                    )
 
                 if st.session_state.map_coordinates:
 
@@ -881,38 +1168,27 @@ if page == "🏠 Dashboard":
                     st_folium(
                         map_object,
                         width=None,
-                        height=220,
-                        key="ocean_guard_map"
+                        height=250,
+                        key="dashboard_location_map"
                     )
 
-    # -------------------------------------------------
-    # RECENT HISTORY STRIP
-    # -------------------------------------------------
+    # RECENT HISTORY
 
     st.markdown("---")
 
-    section("📋 Recent Analysis History")
+    section("📋 Recent Analysis Activity")
 
     try:
 
         records = get_history()
 
         if records:
-
-            df = pd.DataFrame(
-                records,
-                columns=[
-                    "ID", "Date", "Image", "Candidates",
-                    "Width", "Height", "Status"
-                ]
-            )
-
+            df = make_dataframe(records)
             st.dataframe(
-                df.head(3),
+                df.head(5),
                 use_container_width=True,
                 hide_index=True
             )
-
         else:
             st.caption("No previous analyses available.")
 
@@ -920,13 +1196,309 @@ if page == "🏠 Dashboard":
         st.error(f"History error: {error}")
 
 
-# =====================================================
-# HISTORY PAGE
-# =====================================================
+# =========================================================
+# ANALYTICS PAGE
+# =========================================================
+
+elif page == "📊 Analytics":
+
+    render_analytics()
+
+
+# =========================================================
+# IMAGE COMPARISON PAGE
+# =========================================================
+
+elif page == "🖼️ Image Comparison":
+
+    section(
+        "Image Comparison Studio",
+        "Compare an uploaded image with the most recent processed result."
+    )
+
+    result = st.session_state.analysis_result
+
+    if result is None:
+
+        st.info(
+            "First analyse an image from the Dashboard. "
+            "Then return here to compare the original and processed image."
+        )
+
+    else:
+
+        left, right = st.columns(2)
+
+        with left:
+
+            with st.container(border=True):
+
+                st.markdown("**Original Uploaded Image**")
+
+                comparison_upload = st.file_uploader(
+                    "Upload the same original image",
+                    type=["png", "jpg", "jpeg", "tif", "tiff"],
+                    key="comparison_upload"
+                )
+
+                if comparison_upload:
+
+                    try:
+                        original = Image.open(
+                            io.BytesIO(comparison_upload.getvalue())
+                        )
+
+                        st.session_state.comparison_image = original.copy()
+
+                    except Exception:
+                        st.error("Unable to open this image.")
+
+                if st.session_state.comparison_image is not None:
+
+                    st.image(
+                        st.session_state.comparison_image,
+                        use_container_width=True
+                    )
+
+                else:
+                    st.caption("Upload the original image to compare.")
+
+        with right:
+
+            with st.container(border=True):
+
+                st.markdown("**Processed Image**")
+
+                st.image(
+                    result["processed_image"],
+                    use_container_width=True,
+                    clamp=True
+                )
+
+        st.markdown("---")
+
+        section("Detection Mask")
+
+        st.image(
+            result["detection_mask"],
+            use_container_width=True,
+            clamp=True
+        )
+
+        st.caption(
+            "This is a visual comparison of the uploaded image "
+            "and the system's processed output."
+        )
+
+
+# =========================================================
+# MAP MONITORING PAGE
+# =========================================================
+
+elif page == "🗺️ Map Monitoring":
+
+    section(
+        "Ocean Map Monitoring",
+        "Display a manually entered location on the interactive map."
+    )
+
+    with st.container(border=True):
+
+        st.markdown("### Location Coordinates")
+
+        st.caption(
+            "Coordinates must be supplied manually. "
+            "They are not extracted from the image automatically."
+        )
+
+        current = st.session_state.map_coordinates
+
+        default_lat = current[0] if current else 13.0827
+        default_lon = current[1] if current else 80.2707
+
+        with st.form("monitoring_map_form"):
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                latitude = st.number_input(
+                    "Latitude",
+                    min_value=-90.0,
+                    max_value=90.0,
+                    value=float(default_lat),
+                    format="%.5f"
+                )
+
+            with col2:
+                longitude = st.number_input(
+                    "Longitude",
+                    min_value=-180.0,
+                    max_value=180.0,
+                    value=float(default_lon),
+                    format="%.5f"
+                )
+
+            show_map = st.form_submit_button(
+                "🗺️ SHOW LOCATION",
+                use_container_width=True
+            )
+
+        if show_map:
+            st.session_state.map_coordinates = (
+                latitude,
+                longitude
+            )
+
+    if st.session_state.map_coordinates:
+
+        map_lat, map_lon = st.session_state.map_coordinates
+
+        result = st.session_state.analysis_result
+
+        priority = "Pending Verification"
+
+        if result:
+            priority = result["severity_result"]["priority"]
+
+        map_object = create_spill_map(
+            map_lat,
+            map_lon,
+            priority
+        )
+
+        st.markdown("---")
+
+        st_folium(
+            map_object,
+            width=None,
+            height=520,
+            key="full_monitoring_map"
+        )
+
+        a, b = st.columns(2)
+
+        with a:
+            metric_card("LATITUDE", map_lat, "Manually entered")
+
+        with b:
+            metric_card("LONGITUDE", map_lon, "Manually entered")
+
+    else:
+        st.info("Enter coordinates to display the map.")
+
+
+# =========================================================
+# ENVIRONMENTAL SUMMARY PAGE
+# =========================================================
+
+elif page == "🌱 Environmental Summary":
+
+    section(
+        "Environmental Screening Summary",
+        "A preliminary summary based on the latest image analysis."
+    )
+
+    result = st.session_state.analysis_result
+
+    if result is None:
+
+        st.info("Analyse an image first to view the summary.")
+
+    else:
+
+        classification = result["classification"]
+        area = result["area_result"]
+        severity = result["severity_result"]
+        candidates = result["detection_result"].get("candidates", [])
+
+        c1, c2, c3 = st.columns(3)
+
+        with c1:
+            metric_card(
+                "IMAGE CLASS",
+                classification,
+                "Reference similarity"
+            )
+
+        with c2:
+            metric_card(
+                "CANDIDATE COUNT",
+                len(candidates),
+                "Potential dark regions"
+            )
+
+        with c3:
+            metric_card(
+                "PIXEL COVERAGE",
+                f'{area["coverage_percentage"]}%',
+                "Estimated image coverage"
+            )
+
+        st.markdown("---")
+
+        left, right = st.columns(2)
+
+        with left:
+
+            with st.container(border=True):
+
+                section("Screening Priority")
+
+                st.subheader(severity["priority"])
+
+                st.write(severity.get("message", ""))
+
+        with right:
+
+            with st.container(border=True):
+
+                section("Environmental Review")
+
+                if classification == "OIL":
+
+                    st.warning(
+                        "The image was classified as OIL by the "
+                        "reference similarity method. Independent "
+                        "verification is still required."
+                    )
+
+                elif classification == "NO OIL":
+
+                    st.success(
+                        "The image was classified as NO OIL by the "
+                        "reference similarity method."
+                    )
+
+                else:
+
+                    st.info(
+                        "The image requires further manual verification."
+                    )
+
+        st.markdown("---")
+
+        section("Important Interpretation")
+
+        st.markdown("""
+        - This is a preliminary image-screening summary.
+        - Candidate regions are not confirmed oil spills.
+        - Pixel coverage is not a direct measurement of real-world spill area.
+        - Environmental damage is not calculated by this prototype.
+        - Field verification and reliable geospatial data are required
+          for a real environmental assessment.
+        """)
+
+
+# =========================================================
+# ANALYSIS HISTORY PAGE
+# =========================================================
 
 elif page == "📋 Analysis History":
 
-    section("📋 Complete Analysis History")
+    section(
+        "Complete Analysis History",
+        "Previously saved image analysis records."
+    )
 
     try:
 
@@ -934,13 +1506,7 @@ elif page == "📋 Analysis History":
 
         if records:
 
-            df = pd.DataFrame(
-                records,
-                columns=[
-                    "ID", "Date", "Image", "Candidates",
-                    "Width", "Height", "Status"
-                ]
-            )
+            df = make_dataframe(records)
 
             st.dataframe(
                 df,
@@ -948,64 +1514,95 @@ elif page == "📋 Analysis History":
                 hide_index=True
             )
 
+            st.download_button(
+                "⬇ Export History as CSV",
+                data=df.to_csv(index=False).encode("utf-8"),
+                file_name="oceanguard_analysis_history.csv",
+                mime="text/csv"
+            )
+
         else:
+
             st.info("No analysis history available.")
 
     except Exception as error:
+
         st.error(f"Unable to load history: {error}")
 
 
-# =====================================================
+# =========================================================
 # PROJECT INFORMATION PAGE
-# =====================================================
+# =========================================================
 
-else:
+elif page == "ℹ️ Project Information":
 
-    section("ℹ️ About OceanGuard")
+    section(
+        "About OceanGuard",
+        "Oil Spill Detection and Monitoring System"
+    )
 
     with st.container(border=True):
 
-        st.markdown("### 🌊 Oil Spill Detection & Monitoring System")
+        st.markdown("## 🌊 OceanGuard")
 
         st.write(
-            "OceanGuard is an academic software prototype for "
-            "preliminary satellite image screening and candidate review."
+            "OceanGuard is an academic software prototype designed "
+            "for preliminary satellite image screening and candidate review."
         )
 
-        st.markdown("### Workflow")
+        st.markdown("### System Workflow")
 
         st.markdown("""
-        - Satellite image upload
-        - Image quality check
-        - Dataset similarity classification
-        - Image preprocessing
-        - Dark-region candidate detection
-        - False detection screening
-        - Candidate area estimation
-        - Preliminary priority and alerts
-        - Manual map display
-        - PDF report and analysis history
+        1. Satellite image upload
+        2. Image quality checking
+        3. Dataset reference similarity classification
+        4. Image preprocessing
+        5. Dark-region candidate detection
+        6. False detection screening
+        7. Candidate pixel-area estimation
+        8. Preliminary priority and alert generation
+        9. Manual map display
+        10. PDF report generation
+        11. Analysis history and analytics
         """)
 
-        st.markdown("### Limitations")
+        st.markdown("### Technologies Used")
 
         st.markdown("""
-        - Dataset similarity is a preliminary method.
-        - A small dataset cannot guarantee accuracy on unseen images.
+        - Python
+        - Streamlit
+        - OpenCV
+        - Pandas
+        - Folium
+        - SQLite
+        - Pillow
+        """)
+
+        st.markdown("### Current System Limitations")
+
+        st.markdown("""
+        - Classification is based on reference-image similarity.
+        - The current prototype does not use a trained ML model.
         - Dark-region candidates are not confirmed oil spills.
+        - The available dataset is small.
         - Map coordinates are entered manually.
-        - Results require independent verification.
+        - Shoreline distance is not calculated.
+        - Environmental impact is not directly measured.
         """)
 
 
-# =====================================================
+# =========================================================
 # FOOTER
-# =====================================================
+# =========================================================
 
 show_html("""
 <div class="footer">
-    🌊 OCEANGUARD | OIL SPILL DETECTION & MONITORING SYSTEM
+    🌊 OCEANGUARD
+    <br><br>
+    OIL SPILL DETECTION & MONITORING SYSTEM
     <br>
-    Academic Software Prototype • Preliminary Image Screening
+    MARINE ENVIRONMENTAL INTELLIGENCE
+    <br><br>
+    Academic Software Prototype
 </div>
 """)
